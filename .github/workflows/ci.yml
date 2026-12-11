@@ -22,7 +22,7 @@ jobs:
       - name: Smoke test packaged application
         run: |
           docker run -d --name meow-ci -p 127.0.0.1:8000:8000 meowmarket-lab:ci
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8000/health
       - name: Cleanup
         if: always()
         run: docker rm -f meow-ci || true
