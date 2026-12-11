@@ -1,0 +1,28 @@
+name: Build, test and package
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build (compile Python)
+        run: python -m compileall -q app.py tests
+      - name: Test
+        run: python -m unittest discover -s tests -v
+      - name: Package
+        run: docker build -t meowmarket-lab:ci .
+      - name: Smoke test packaged application
+        run: |
+          docker run -d --name meow-ci -p 127.0.0.1:8000:8000 meowmarket-lab:ci
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+      - name: Cleanup
+        if: always()
+        run: docker rm -f meow-ci || true
