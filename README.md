@@ -1,74 +1,250 @@
-# MeowMarket DevOps Lab — learning starter
 
-This is an independent, small Python catalog API, not the existing Laravel store. It is a reference to study, adapt and test yourself for ESOF401. The assignment asks students to write and explain their own tool configurations and to briefly disclose AI assistance. Do not submit unchanged configurations or claim evidence you did not collect.
+# MeowMarket DevOps Lab
 
-## 1. Prerequisites
-- Docker Desktop running in Linux container mode (Compose v2).
-- Git, a GitHub account, and Python 3.12 (for local tests and traffic generation).
-- Run all commands in this project's root. Stop other local services using ports 8000, 9090 or 3000.
+## Student Information
+- Name: Eiyad Faizou
+- Student ID: 20222022725
+- Department: Software Engineering
+- Course: ESOF401 - Software Deployment and Maintenance
+- Instructor: Volkan Abur
+- Academic Year: 2026-2027
 
-## 2. Understand and personalize
-- `app.py`: three catalog-related routes (`/`, `/products`, `/products/1`), health and metrics, plus an optional intentional-error route for local demonstrations. Structured JSON logs go to stdout/stderr. Metrics are held in memory and reset when the app restarts.
-- `Dockerfile`: base runtime, working directory, copied source, non-root user, and startup command.
-- `docker-compose.yml`: app, Prometheus, Grafana, local-only published ports, health check and mounts. Before running Docker Compose, create a `.env` file containing `GRAFANA_ADMIN_PASSWORD=YOUR_PASSWORD` and replace YOUR_PASSWORD with your own strong password. Never commit the `.env` file or expose this demo to the internet.
-- `.github/workflows/ci.yml`: compiles, tests, packages and smoke-tests on every push/PR. This demonstrates the CI/CD phase required by the brief, not automatic deployment to a remote production host.
-- `monitoring/prometheus.yml`: pulls `/metrics` every five seconds over the Compose network using `app:8000`.
-- Grafana provisioning: automatically installs Prometheus and a four-panel dashboard. Edit the dashboard JSON title to include your name or student ID before capturing evidence. Change and explain your own configuration choices. Mean handler duration measures application handling before sending the response, not network latency.
+## 1. Project Overview
 
-## 3. Verify locally
+MeowMarket DevOps Lab is a lightweight Python REST API designed to demonstrate software packaging, automated testing, deployment preparation, monitoring, and centralized logging.
+
+The project implements four phases of the software delivery lifecycle.
+
+## 2. Technologies
+
+| Technology | Purpose |
+|---|---|
+| Python | Application development |
+| Docker | Application packaging |
+| Docker Compose | Container orchestration |
+| GitHub Actions | Automated build and testing |
+| Prometheus | Metrics collection |
+| Grafana | Monitoring and visualization |
+| Loki | Centralized logging |
+| Grafana Alloy | Log collection |
+
+## 3. Architecture
+
+```mermaid
+flowchart TD
+    GitHub --> CI[GitHub Actions]
+    CI --> Build
+    Build --> Test
+    Test --> Image[Docker Image]
+    Image -.-> App[MeowMarket API]
+
+    subgraph Docker Compose
+        App
+        Prometheus
+        Grafana
+        Alloy
+        Loki
+        Prometheus -->|Scrape metrics| App
+        App -->|JSON logs| Alloy
+        Alloy -->|Send logs| Loki
+        Grafana -->|Query metrics| Prometheus
+        Grafana -->|Query logs| Loki
+    end
+
+    User --> App
+```
+
+The CI pipeline builds and tests the image independently. The local environment is deployed using Docker Compose, not a remote production server.
+
+## 4. Installation and Setup
+
+Requirements:
+- Docker Desktop
+- Docker Compose
+- Git
+
+Clone the repository:
+
 ```bash
-python -m unittest discover -s tests -v
-docker compose config
+git clone https://github.com/EIYADFAIZOU/meow-devops-lab.git
+cd meow-devops-lab
+```
+
+Create a file named `.env` containing:
+
+```env
+GRAFANA_ADMIN_PASSWORD=YOUR_PASSWORD
+```
+
+Replace YOUR_PASSWORD with your own strong password.
+
+Validate and start the system:
+
+```bash
+docker compose config --quiet
 docker compose up -d --build
 docker compose ps
 ```
-On Windows, `py -3` can replace `python` if needed. Open these local URLs in your browser:
-- http://localhost:8000/health — JSON health status
-- http://localhost:8000/products — demo products
-- http://localhost:8000/metrics — Prometheus text exposition
-- http://localhost:9090/targets — check that `meowmarket` is UP
-- http://localhost:3000 — Grafana, user `admin`, password you supplied or local lab fallback. Open Dashboards > MeowMarket DevOps Lab.
 
-Generate traffic for about a minute after Prometheus starts scraping:
+## 5. Application Endpoints
+
+| Endpoint | Description |
+|---|---|
+| / | Application information |
+| /products | Product catalog |
+| /products/1 | Individual product |
+| /health | Application health status |
+| /metrics | Prometheus metrics |
+
+## 6. Local Services
+
+| Service | URL |
+|---|---|
+| MeowMarket API | http://localhost:8000 |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+| Loki | http://localhost:3100 |
+| Alloy | http://localhost:12346 |
+
+Grafana username: admin
+
+Use the password configured in the `.env` file when initializing a fresh Grafana instance.
+
+Check Prometheus targets at:
+
+http://localhost:9090/targets
+
+Check Loki readiness at:
+
+http://localhost:3100/ready
+
+## 7. Automated CI Pipeline
+
+GitHub Actions performs the following operations:
+
+1. Checkout source code.
+2. Configure Python.
+3. Compile the application.
+4. Execute automated tests.
+5. Build the Docker image.
+6. Perform a container smoke test.
+7. Clean up temporary resources.
+
+The workflow runs automatically on pushes and pull requests and can also be triggered manually.
+
+## 8. Monitoring
+
+Prometheus collects application metrics.
+
+Grafana displays four monitoring panels:
+
+- HTTP requests per second.
+- Mean application handler duration.
+- HTTP 4xx and 5xx responses.
+- Prometheus target availability.
+
+The measured handler duration does not include network latency.
+
+## 9. Centralized Logging
+
+Grafana Alloy discovers the application container, collects its structured JSON logs and forwards them to Loki.
+
+Open Grafana Explore and select Loki.
+
+All application logs:
+
+```logql
+{app="meowmarket"}
+```
+
+Information logs:
+
+```logql
+{app="meowmarket"} | json | level="INFO"
+```
+
+Warning logs:
+
+```logql
+{app="meowmarket"} | json | level="WARNING"
+```
+
+Error logs:
+
+```logql
+{app="meowmarket"} | json | level="ERROR"
+```
+
+## 10. Testing and Demonstration
+
+Generate demonstration traffic using Windows CMD:
+
+```cmd
+docker compose exec -T app python - < traffic.py
+```
+
+The traffic generator produces successful requests and intentional HTTP errors.
+
+Run the automated tests:
+
 ```bash
-python traffic.py
-docker compose logs app
+docker compose exec app python -m unittest discover -s tests -v
 ```
-Expected responses include 200, 404 and 500. The last two are deliberate for the local lab. Check the dashboard's last 15 minutes and enable refresh. Save actual screenshots of the API, Compose status, targets, dashboard and structured logs. Add your own name or student ID visibly to the application or dashboard. No screenshots are included because the containers have not been run in the assistant environment.
 
-## 4. Public GitHub repository
-Create an empty public repository on your own GitHub account. Inspect all files for secrets before pushing. The following commands assume Git is installed and configured:
+Alternatively, run the tests from the project directory using Python 3.12:
+
 ```bash
-git init
-git add .
-git commit -m "Initialize DevOps lab"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-git push -u origin main
-```
-Open the Actions tab and verify the actual run. Capture a screenshot showing Build, Test, Package and Smoke test. A green result is not guaranteed until the workflow actually runs. Correct any failures and rerun it. Pushing a container image to a registry is an optional extension, not implemented here.
-
-## 5. Architecture (starter diagram to redraw and explain)
-```mermaid
-flowchart TD
-  Git[Public GitHub repository] --> CI[GitHub Actions: compile / test / build image / smoke test]
-  CI --> Image[Docker image]
-  subgraph Local[Local Docker Compose environment]
-    App[Python catalog API]
-    Prom[Prometheus]
-    Graf[Grafana]
-    Prom -->|scrape HTTP /metrics| App
-    Graf -->|PromQL queries| Prom
-    App --> Logs[JSON logs in Docker]
-  end
-  Image -.->|same Dockerfile used locally; no remote deployment| App
-  User[Browser / traffic.py] --> App
+python -m unittest discover -s tests -v
 ```
 
-## 6. Report and grading checklist
-See `REPORT-PLAN.md`. It is a worksheet, not an evidence-based finished report. The required three phases are packaging, deployment/CI, monitoring. Grafana and Prometheus count together. Application logging alone is not the optional fourth-phase logging tool, and no bonus tool is configured here.
+View application logs:
 
-To stop containers: `docker compose down`. This removes the containers, and this minimal lab does not explicitly persist metrics/dashboard state between recreations. The application holds no real customer data.
+```bash
+docker compose logs --tail 20 app
+```
 
-## Verification performed before packaging
-The five Python unit/integration tests passed locally in the assistant's environment. Docker Compose, image pulls, GitHub Actions and live dashboards were not executed in that environment and must be verified by the student.
+## 11. Configuration Files
+
+- Dockerfile: application image configuration.
+- docker-compose.yml: service orchestration.
+- .github/workflows/ci.yml: automated CI pipeline.
+- monitoring/prometheus.yml: metrics collection.
+- monitoring/config.alloy: container log collection.
+- monitoring/grafana/: dashboard and data source provisioning.
+- tests/: automated application tests.
+- traffic.py: demonstration traffic generation.
+
+## 12. Security and Limitations
+
+- Published service ports are restricted to localhost.
+- The .env file is excluded from Git and Docker builds.
+- Grafana anonymous access is disabled.
+- Intentional errors are enabled for local testing.
+- Docker socket access is used by Alloy and must be treated as privileged access.
+- The demonstration environment is not intended for public production use.
+- Metrics and logging data are not guaranteed to survive container recreation.
+
+## 13. Troubleshooting
+
+Problems encountered during implementation included:
+
+- Windows component corruption during WSL installation.
+- YAML indentation errors.
+- Container startup timing during the CI smoke test.
+- A Windows port binding conflict affecting Alloy.
+
+These issues were diagnosed and resolved during implementation.
+
+## 14. AI Assistance
+
+ChatGPT assisted with the initial project scaffold, configuration examples, technical explanations, troubleshooting, and documentation. The project was customized, executed, and tested by the student on the local machine and through GitHub Actions.
+
+## 15. Conclusion
+
+MeowMarket DevOps Lab demonstrates application packaging, continuous integration, monitoring, and centralized logging using containerized DevOps tools.
+
+To stop the environment:
+
+```bash
+docker compose down
+```
