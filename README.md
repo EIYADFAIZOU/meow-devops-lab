@@ -188,7 +188,7 @@ The traffic generator produces successful requests and intentional HTTP errors.
 Run the automated tests:
 
 ```bash
-docker compose exec app python -m unittest discover -s tests -v
+docker run --rm -v "%cd%\tests:/app/tests:ro" meow-devops-lab-app python -m unittest discover -s tests -v
 ```
 
 Alternatively, run the tests from the project directory using Python 3.12:
